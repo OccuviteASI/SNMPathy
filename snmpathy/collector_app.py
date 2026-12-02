@@ -557,9 +557,9 @@ def build_parser() -> argparse.ArgumentParser:
 def run_console(args: argparse.Namespace) -> int:
     _logging(to_file=False)
     if is_frozen():
-        from .selfupdate import cleanup_old
+        from .selfupdate import cleanup_old_later
 
-        cleanup_old(Path(sys.executable).resolve())  # left by an update
+        cleanup_old_later(Path(sys.executable).resolve())  # left by an update
     try:
         conf = load_config(args.config)
         agent = make_agent(conf, args.server or "", args.token or "", args.insecure, args.ca_file or "",
@@ -590,9 +590,9 @@ def run_gui(force_setup: bool = False) -> int:
     tray.hide_own_console()
     _logging(to_file=True)
     if is_frozen():
-        from .selfupdate import cleanup_old
+        from .selfupdate import cleanup_old_later
 
-        cleanup_old(Path(sys.executable).resolve())
+        cleanup_old_later(Path(sys.executable).resolve())
     while True:
         conf = load_config()
         if force_setup or not (conf.get("server") and conf.get("token")):

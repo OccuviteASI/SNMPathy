@@ -685,8 +685,9 @@ waits 6 hours before trying that version again at start.
 * The download is checked against the release (size and SHA-256) and must start and report the
   new version before anything is replaced.
 * The running SNMPathy is closed, the new executable takes its place and SNMPathy starts again
-  in the tray. The previous executable is kept as `SNMPathy.old.exe` until the next start; if
-  the swap fails it is put back. Your database and settings are not touched.
+  in the tray. The previous executable is kept as `SNMPathy.old.exe` while the update finishes and
+  removed by the new version a few seconds later; if the swap fails it is put back. Your database
+  and settings are not touched.
 * If anything fails, the window says why and SNMPathy keeps running the version it had.
 * The tray looks for a new release every 6 hours; when there is one it shows a notification and
   the menu item reads **Update SNMPathy (0.7.5 available)**.

@@ -216,6 +216,19 @@ def recently_tried(version: str, now: float | None = None) -> bool:
     return data.get("version") == version and (now or time.time()) - float(data.get("at", 0)) < RETRY_UPDATE_AFTER
 
 
+def forget_finished_attempt(current: str | None = None) -> None:
+    """The update recorded at start went through (this is that version or newer): drop the note."""
+    from . import __version__
+    from .selfupdate import parse_version
+
+    try:
+        data = json.loads(_attempt_file().read_text(encoding="utf-8"))
+        if parse_version(current or __version__) >= parse_version(str(data.get("version", ""))):
+            _attempt_file().unlink()
+    except (OSError, ValueError):
+        pass
+
+
 def record_attempt(version: str) -> None:
     try:
         _attempt_file().write_text(json.dumps({"version": version, "at": time.time()}), encoding="utf-8")
@@ -742,9 +755,10 @@ class TrayApp:
         self.thread.start()
         threading.Thread(target=self._status_loop, name="snmpathy-tray-status", daemon=True).start()
         if is_frozen():
-            from .selfupdate import cleanup_old
+            from .selfupdate import cleanup_old_later
 
-            cleanup_old(Path(sys.executable).resolve())  # the previous version, kept until now
+            cleanup_old_later(Path(sys.executable).resolve())  # the previous version (busy for a few seconds)
+            forget_finished_attempt()
             threading.Thread(target=self._update_check_loop, name="snmpathy-update-check", daemon=True).start()
         self.icon = pystray.Icon("SNMPathy", make_icon("ok"), "SNMPathy - starting", self.menu())
         if self.notice:  # e.g. "port 8080 is in use, the web UI is on 8081"

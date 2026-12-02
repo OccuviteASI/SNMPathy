@@ -195,13 +195,48 @@ def old_path(exe: Path) -> Path:
     return exe.with_name(f"{exe.stem}.old{exe.suffix}")
 
 
-def cleanup_old(exe: Path) -> None:
-    """Remove what an earlier update left behind (still locked right after it: next start then)."""
-    for path in (old_path(exe), exe.with_name(exe.name + ".new"), exe.with_name(exe.name + ".new.part")):
+def leftovers(exe: Path) -> list[Path]:
+    """Files an update leaves next to the executable: the previous version and unfinished downloads."""
+    found = [old_path(exe), exe.with_name(exe.name + ".new"), exe.with_name(exe.name + ".new.part")]
+    found += sorted(exe.parent.glob(f"{exe.stem}.old-*{exe.suffix}"))  # when .old itself was locked
+    return [p for p in found if p.exists()]
+
+
+def cleanup_old(exe: Path) -> list[Path]:
+    """Remove what an earlier update left behind; returns what is still there (in use)."""
+    remaining = []
+    for path in leftovers(exe):
         try:
-            path.unlink(missing_ok=True)
-        except OSError:
+            path.unlink()
+        except FileNotFoundError:
             pass
+        except OSError:
+            remaining.append(path)
+    return remaining
+
+
+def cleanup_old_later(exe: Path, every: float = 5.0, for_seconds: float = 300.0) -> threading.Thread | None:
+    """Keep removing the previous version for a while.
+
+    Right after an update the previous executable is still running: it is the updater, showing its
+    progress window for a few more seconds, and Windows does not let a running file be deleted.
+    """
+    if not cleanup_old(exe):
+        return None
+
+    def retry() -> None:
+        deadline = time.monotonic() + for_seconds
+        while time.monotonic() < deadline:
+            time.sleep(every)
+            left = cleanup_old(exe)
+            if not left:
+                log.info("removed the previous version left by the update")
+                return
+        log.info("could not remove %s yet (in use): next start", ", ".join(p.name for p in cleanup_old(exe)))
+
+    thread = threading.Thread(target=retry, name="snmpathy-cleanup-old", daemon=True)
+    thread.start()
+    return thread
 
 
 def install(new: Path, exe: Path) -> None:

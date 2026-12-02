@@ -4,6 +4,13 @@ The running version is shown at the bottom of the sidebar, on **Settings**, and 
 `snmpathy version`. Executables built with `scripts/build_executable` also show the git
 commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
+## 0.7.22
+- **No `SNMPathy.old.exe` left behind after an update.** The new version tried to delete the
+  previous one only once, the moment it started, while the update window (running from the old
+  file) still held it, so it stayed until the next start. It now keeps trying for a few minutes
+  and also removes older `SNMPathy.old-<number>.exe` leftovers. The same applies to SNMPathy
+  Collector. `update-attempt.json` is removed once the update it records has gone through.
+
 ## 0.7.21
 - **Purple.** The SNMPathy icon (tray, SNMPathy Collector's tray, browser tab, sidebar and login
   logo, update and setup windows) is now purple `#6B46C1` instead of blue, and so is the web UI's
