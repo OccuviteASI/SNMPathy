@@ -11,8 +11,9 @@
   --text: #0f1115;
   --text-2: #4a4f59;
   --muted: #80858f;
-  --accent: #2a78d6;
-  --accent-soft: #e6f0fc;
+  --accent: #6b46c1;
+  --accent-soft: #f0ebfb;
+  --accent-fill: #6b46c1;  /* primary buttons (white text) */
   --grid: #eceef1;
   --axis: #c9ccd3;
   --good: #0ca30c;
@@ -39,7 +40,7 @@
     color-scheme: dark;
     --bg: #0e0f12; --surface: #16181d; --surface-2: #1b1e24; --surface-3: #22252c;
     --border: #2a2d35; --border-strong: #3a3e48; --text: #f3f4f6; --text-2: #c2c6ce; --muted: #8a8f99;
-    --accent: #4b93ea; --accent-soft: #1b2a3d; --grid: #23262d; --axis: #3a3e48;
+    --accent: #a283f0; --accent-soft: #2a2142; --accent-fill: #7a5ad4; --grid: #23262d; --axis: #3a3e48;
     --good-text: #3fc43f; --warning-text: #fab219; --critical-text: #f07070;
     --good-soft: #13281a; --warning-soft: #2e2512; --critical-soft: #331819; --unknown-soft: #22252c;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
@@ -51,7 +52,7 @@
   color-scheme: dark;
   --bg: #0e0f12; --surface: #16181d; --surface-2: #1b1e24; --surface-3: #22252c;
   --border: #2a2d35; --border-strong: #3a3e48; --text: #f3f4f6; --text-2: #c2c6ce; --muted: #8a8f99;
-  --accent: #4b93ea; --accent-soft: #1b2a3d; --grid: #23262d; --axis: #3a3e48;
+  --accent: #a283f0; --accent-soft: #2a2142; --accent-fill: #7a5ad4; --grid: #23262d; --axis: #3a3e48;
   --good-text: #3fc43f; --warning-text: #fab219; --critical-text: #f07070;
   --good-soft: #13281a; --warning-soft: #2e2512; --critical-soft: #331819; --unknown-soft: #22252c;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
@@ -154,7 +155,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
   font: inherit; font-weight: 500; line-height: 20px; white-space: nowrap;
 }
 .btn:hover { background: var(--surface-3); text-decoration: none; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
 .btn.primary:hover { filter: brightness(1.07); }
 .btn.danger { color: var(--critical-text); }
 .btn.danger:hover { background: var(--critical-soft); }
