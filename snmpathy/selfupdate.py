@@ -517,13 +517,13 @@ def _dpi_aware() -> None:
 
 
 def _set_icon(root) -> None:
-    """The tray icon's blue pulse tile, drawn with Tk."""
+    """The tray icon's purple pulse tile, drawn with Tk."""
     try:
         import tkinter as tk
 
         size = 32
         img = tk.PhotoImage(width=size, height=size)
-        img.put("#2a78d6", to=(0, 0, size, size))
+        img.put("#6b46c1", to=(0, 0, size, size))
         for x, y in [(6, 18), (7, 18), (8, 18), (9, 18), (10, 18), (11, 17), (12, 15), (13, 12), (14, 10),
                      (15, 13), (16, 17), (17, 21), (18, 23), (19, 20), (20, 17), (21, 16), (22, 16), (23, 16),
                      (24, 16), (25, 16)]:

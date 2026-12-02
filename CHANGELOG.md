@@ -4,6 +4,13 @@ The running version is shown at the bottom of the sidebar, on **Settings**, and 
 `snmpathy version`. Executables built with `scripts/build_executable` also show the git
 commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
+## 0.7.21
+- **Purple.** The SNMPathy icon (tray, SNMPathy Collector's tray, browser tab, sidebar and login
+  logo, update and setup windows) is now purple `#6B46C1` instead of blue, and so is the web UI's
+  accent: links, buttons, the selected menu item, tabs, filters, focus rings and the report email
+  header. Dark mode uses a lighter purple for text (`#A283F0`) and a slightly deeper one for
+  buttons, so both stay easy to read. Charts and status colours are unchanged.
+
 ## 0.7.20
 - **Updates at start.** When SNMPathy starts in the tray it checks for a newer release about 30
   seconds later and installs it straight away (progress window, then it restarts on the new

@@ -44,7 +44,7 @@ from .config import Settings, app_dir, is_frozen
 
 log = logging.getLogger(__name__)
 
-BLUE = (42, 120, 214, 255)
+BRAND = (107, 70, 193, 255)  # purple #6B46C1: the icon tile (white pulse line on top)
 RED = (217, 45, 32, 255)
 AMBER = (232, 160, 0, 255)
 
@@ -65,7 +65,7 @@ def make_icon(state: str = "ok", size: int = 64):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     s = size / 32
-    draw.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(8 * s), fill=BLUE)
+    draw.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(8 * s), fill=BRAND)
     points = [(6 * s, 18 * s), (11 * s, 18 * s), (14 * s, 10 * s), (18 * s, 23 * s), (21 * s, 16 * s), (26 * s, 16 * s)]
     draw.line(points, fill=(255, 255, 255, 255), width=max(2, int(2.6 * s)), joint="curve")
     if state in ("down", "warning"):
