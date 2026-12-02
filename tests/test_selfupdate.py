@@ -264,3 +264,44 @@ def test_a_failed_restart_still_reports_the_update(monkeypatch, tmp_path):
     said = []
     assert selfupdate.run_update(exe, lambda pct, msg: said.append(msg)) == "ok"
     assert exe.read_text() == "new" and "could not be started again" in said[-1] and str(exe) in said[-1]
+
+
+def test_leftovers_are_removed_once_the_old_copy_lets_go(tmp_path, monkeypatch):
+    """Right after an update the previous executable is still running (the update window): Windows
+    refuses to delete it for a few seconds, so the new copy keeps trying."""
+    from pathlib import Path
+
+    exe = tmp_path / "SNMPathy.exe"
+    exe.write_text("new")
+    old = selfupdate.old_path(exe)
+    old.write_text("previous")
+    stale = tmp_path / "SNMPathy.old-1700000000.exe"
+    stale.write_text("older")
+    (tmp_path / "SNMPathy.exe.new.part").write_text("half")
+    (tmp_path / "snmpathy.yaml").write_text("keep me")
+    refusals = {"left": 3}
+    real_unlink = Path.unlink
+
+    def unlink(self, *a, **kw):
+        if self == old and refusals["left"] > 0:
+            refusals["left"] -= 1
+            raise PermissionError("in use by another process")
+        return real_unlink(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    thread = selfupdate.cleanup_old_later(exe, every=0.01, for_seconds=5)
+    assert thread is not None and not stale.exists() and old.exists()  # the in-use one waits
+    thread.join(5)
+    assert not old.exists() and refusals["left"] == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["SNMPathy.exe", "snmpathy.yaml"]
+    assert selfupdate.cleanup_old_later(exe) is None  # nothing left: no thread
+
+
+def test_finished_update_attempt_note_is_removed(tmp_path, monkeypatch):
+    monkeypatch.setattr(tray, "_attempt_file", lambda: tmp_path / "update-attempt.json")
+    tray.record_attempt("0.7.21")
+    tray.forget_finished_attempt("0.7.20")  # still older: the note stays (guards a retry loop)
+    assert (tmp_path / "update-attempt.json").exists()
+    tray.forget_finished_attempt("0.7.21")
+    assert not (tmp_path / "update-attempt.json").exists()
+    tray.forget_finished_attempt("0.7.21")  # no note: nothing happens
