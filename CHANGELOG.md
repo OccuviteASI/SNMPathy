@@ -4,6 +4,21 @@ The running version is shown at the bottom of the sidebar, on **Settings**, and 
 `snmpathy version`. Executables built with `scripts/build_executable` also show the git
 commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
+## 0.7.24
+- **SNMPathy ISO for Proxmox.** `scripts/iso/build-iso.sh`, run once on the Proxmox host, builds an
+  Ubuntu 24.04 Server ISO with SNMPathy into the host's ISO storage (the newest Ubuntu point
+  release, checked against Ubuntu's checksums, and the latest SNMPathy release). Its boot menu
+  installs an **SNMPathy server** or an **SNMPathy collector** (BIOS or UEFI): the installer asks
+  for network, hostname, user and password, the rest is automatic, and the console and SSH login
+  show the address and next steps. Installed systems update SNMPathy from GitHub on their own
+  (`snmpathy-update.timer`, 5 minutes after boot and daily).
+- `scripts/iso/install-snmpathy.sh --role server|collector` sets up the same services on any
+  Ubuntu machine: `snmpathy.service` (own user, ping and port 514 permissions, restarts itself
+  after a restore), the `snmpathy` command (`sudo snmpathy admin-passcode set`), firewall rules,
+  and for collectors `snmpathy-pair '<setup code>'`.
+- SNMPathy Collector: `pair <setup code> [--server URL] [--config FILE]` sets it up without a
+  window.
+
 ## 0.7.23
 - **Full backup and restore.** *Server admin → Backup and restore* downloads one zip with
   everything (devices, checks, history, dashboards, alerts, collectors, Fusion servers, passcodes,

@@ -113,6 +113,36 @@ directory it is started from. PyInstaller builds for the OS it runs on. CI also 
 Windows and Linux executables on every push; download them from the run's
 *Artifacts* section.
 
+### Proxmox (or any VM): the SNMPathy ISO
+
+An Ubuntu 24.04 Server ISO that installs SNMPathy, built once on the Proxmox host (it is about
+4 GB, too large to publish on GitHub). As root on the Proxmox host:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OccuviteASI/SNMPathy/main/scripts/iso/build-iso.sh | bash
+```
+
+It downloads the newest Ubuntu 24.04 server ISO (checked against Ubuntu's checksums) and the latest
+SNMPathy release, and writes `snmpathy-ubuntu-24.04.x-v<version>.iso` into the host's `local`
+ISO storage. Create a VM from it (2 cores, 2-4 GB memory, 32 GB disk or more; BIOS or UEFI)
+and choose at the boot menu, which waits for a choice:
+
+* **Install SNMPathy server (erases this disk)**: the full SNMPathy, web UI on port 8080, syslog
+  on 514, flows on 2055 / 4739 / 6343 (opened in the firewall).
+* **Install SNMPathy collector (erases this disk)**: a collector. After the install, on the
+  server: *Collectors → Add collector*, then on the collector: `sudo snmpathy-pair '<setup code>'`.
+
+The installer asks for the network, hostname, user and password; the rest is automatic. Log in
+afterwards: the console and SSH show SNMPathy's address and the next steps. Set the Server admin
+passcode with `sudo snmpathy admin-passcode set` (a server without a desktop has no local browser
+to open Server admin), and restore a backup from your old SNMPathy under *Server admin → Backup
+and restore* to move it here.
+
+SNMPathy then keeps itself up to date from GitHub (`snmpathy-update.timer`: 5 minutes after boot,
+then daily); collectors follow their server's version. The ISO is only needed again to set up
+another machine. On an existing Ubuntu VM or container, `scripts/iso/install-snmpathy.sh --role
+server` (or `collector`) sets up the same thing.
+
 ### Docker
 
 ```bash

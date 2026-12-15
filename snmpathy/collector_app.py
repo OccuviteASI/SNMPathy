@@ -551,6 +551,10 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--force", action="store_true")
     s = sub.add_parser("setup-code", help="decode / check a setup code")
     s.add_argument("code")
+    pr = sub.add_parser("pair", help="set up this collector from a setup code, without a window (servers)")
+    pr.add_argument("code", help="the setup code from the server's Collectors page")
+    pr.add_argument("--server", default="", help="the server's address, when the code's is not reachable from here")
+    pr.add_argument("--config", help="where to write collector.yaml (default: next to the executable)")
     return p
 
 
@@ -628,6 +632,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "self-update":
         return selfupdate.main(gui=args.gui, check=args.check, force=args.force)
+    if args.command == "pair":
+        try:
+            info = resolve_setup(args.code, args.server)
+            check_server(info["server"], info["token"], info["insecure"])
+        except (ValueError, RuntimeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        path = save_config(info["server"], info["token"], info["insecure"],
+                           Path(args.config) if args.config else None)
+        print(f"paired with {info['server']}: wrote {path}")
+        return 0
     if args.command == "setup-code":
         try:
             info = decode_setup_code(args.code)

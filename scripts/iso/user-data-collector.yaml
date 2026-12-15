@@ -1,0 +1,27 @@
+#cloud-config
+# Ubuntu autoinstall for the SNMPathy ISO: "Install SNMPathy collector (erases this disk)".
+# Asks for the network, hostname, user and password; everything else is automatic.
+autoinstall:
+  version: 1
+  interactive-sections:
+    - network
+    - identity
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  source:
+    id: ubuntu-server
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: all
+  ssh:
+    install-server: true
+    allow-pw: true
+  late-commands:
+    - mkdir -p /target/opt/snmpathy-setup
+    - cp -r /cdrom/snmpathy/. /target/opt/snmpathy-setup/
+    - curtin in-target --target=/target -- bash /opt/snmpathy-setup/install-snmpathy.sh --role collector --from /opt/snmpathy-setup --no-start
+    # Proxmox's guest agent (shutdown, IP address in the Proxmox summary); skipped without internet.
+    - curtin in-target --target=/target -- sh -c 'apt-get update -qq && apt-get install -y -qq qemu-guest-agent' || true
+  shutdown: reboot
