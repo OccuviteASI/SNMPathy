@@ -21,8 +21,15 @@ def test_autoinstall_files_install_their_role():
 
 
 def test_scripts_parse_and_agree_on_names():
+    import shutil
+    import sys
+
     for script in ("build-iso.sh", "install-snmpathy.sh"):
-        assert subprocess.run(["bash", "-n", str(ISO / script)], capture_output=True).returncode == 0, script
+        text = (ISO / script).read_bytes()
+        assert b"\r\n" not in text, f"{script} must keep Unix line endings (.gitattributes)"
+        if shutil.which("bash") and not sys.platform.startswith("win"):  # they run on Linux
+            result = subprocess.run(["bash", "-n"], input=text, capture_output=True)
+            assert result.returncode == 0, (script, result.stderr)
     build = (ISO / "build-iso.sh").read_text()
     install = (ISO / "install-snmpathy.sh").read_text()
     for name in ("SNMPathy-linux", "SNMPathy-Collector-linux"):  # the release files

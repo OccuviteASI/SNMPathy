@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build an Ubuntu 24.04 Server ISO that installs SNMPathy (server or collector), for Proxmox.
+# Build an Ubuntu 26.04 LTS Server ISO that installs SNMPathy (server or collector), for Proxmox.
 #
 # On the Proxmox host (or any Debian / Ubuntu machine), as root:
 #   curl -fsSL https://raw.githubusercontent.com/OccuviteASI/SNMPathy/main/scripts/iso/build-iso.sh | bash
 #
-# It downloads the newest Ubuntu 24.04 live-server ISO (checked against Ubuntu's SHA256SUMS; an
+# It downloads the newest Ubuntu 26.04 LTS live-server ISO (checked against Ubuntu's SHA256SUMS; an
 # identical copy already in the output folder is reused) and the latest SNMPathy release, adds
-# SNMPathy and a boot menu, and writes snmpathy-ubuntu-24.04-<version>.iso into Proxmox's ISO
+# SNMPathy and a boot menu, and writes snmpathy-ubuntu-26.04.x-<version>.iso into Proxmox's ISO
 # storage (/var/lib/vz/template/iso) or, elsewhere, the current folder.
 #
 # Options: --out DIR      where to write the ISO
-#          --series 24.04 Ubuntu release
+#          --series 26.04 Ubuntu release (an LTS: 26.04, or 24.04)
 #
 # The boot menu waits for a choice (nothing is erased without one):
 #   Install SNMPathy server (erases this disk) / Install SNMPathy collector (erases this disk)
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 REPO="OccuviteASI/SNMPathy"
-SERIES="24.04"
+SERIES="26.04"
 OUT=""
 while [ $# -gt 0 ]; do
   case "$1" in

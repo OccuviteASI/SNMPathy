@@ -6,7 +6,7 @@ commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
 ## 0.7.24
 - **SNMPathy ISO for Proxmox.** `scripts/iso/build-iso.sh`, run once on the Proxmox host, builds an
-  Ubuntu 24.04 Server ISO with SNMPathy into the host's ISO storage (the newest Ubuntu point
+  Ubuntu 26.04 LTS Server ISO with SNMPathy into the host's ISO storage (the newest Ubuntu point
   release, checked against Ubuntu's checksums, and the latest SNMPathy release). Its boot menu
   installs an **SNMPathy server** or an **SNMPathy collector** (BIOS or UEFI): the installer asks
   for network, hostname, user and password, the rest is automatic, and the console and SSH login
