@@ -54,15 +54,32 @@ jobs:
     name: executable / ${{ matrix.os }}
     needs: test
     runs-on: ${{ matrix.os }}
+    # Linux is built in Debian's official Python image: its Python is compiled for any x86-64 CPU.
+    # actions/setup-python's Linux Python uses AVX/AVX2, so executables built with it crash
+    # (illegal instruction) on CPUs without them, such as Proxmox's default VM CPU (x86-64-v2-AES).
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+            container: python:3.12-bookworm
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
         with:
           python-version: "3.12"
+      - name: Check the Linux build Python runs on CPUs without AVX
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          lib=$(python -c "import sysconfig, os; print(os.path.join(sysconfig.get_config_var('LIBDIR'), sysconfig.get_config_var('INSTSONAME')))")
+          n=$(objdump -d --no-show-raw-insn "$lib" | cut -s -f2 | grep -cE '%[yz]mm|^(vzeroupper|shlx|shrx|sarx|andn|bzhi|pdep|pext) ' || true)
+          echo "$lib: $n AVX/AVX2/BMI instructions"
+          [ "$n" -eq 0 ]
       - name: Build standalone executable
         run: python scripts/build_executable.py --no-copy
       - name: Check the executable runs

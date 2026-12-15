@@ -115,17 +115,22 @@ Windows and Linux executables on every push; download them from the run's
 
 ### Proxmox (or any VM): the SNMPathy ISO
 
-An Ubuntu 26.04 LTS Server ISO that installs SNMPathy, built once on the Proxmox host (it is about
-4 GB, too large to publish on GitHub). As root on the Proxmox host:
+An Ubuntu 26.04 LTS Server ISO that installs SNMPathy (about 3 GB, too large for a GitHub
+release). Either build it once on the Proxmox host, as root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/OccuviteASI/SNMPathy/main/scripts/iso/build-iso.sh | bash
 ```
 
+or let GitHub build it: *Actions → ISO → Run workflow*. When it finishes (about 10 minutes), the
+run's page offers `snmpathy-iso` for 7 days; download it, unzip it, and upload the ISO in Proxmox
+(*local → ISO Images → Upload*).
+
 It downloads the newest Ubuntu 26.04 LTS server ISO (checked against Ubuntu's checksums) and the latest
 SNMPathy release, and writes `snmpathy-ubuntu-26.04.x-v<version>.iso` into the host's `local`
-ISO storage. Create a VM from it (2 cores, 2-4 GB memory, 32 GB disk or more; BIOS or UEFI)
-and choose at the boot menu, which waits for a choice:
+ISO storage. Create a VM from it (2 cores, 2-4 GB memory, 32 GB disk or more; BIOS or UEFI;
+any CPU type, Proxmox's default `x86-64-v2-AES` included) and choose at the boot menu, which waits
+for a choice:
 
 * **Install SNMPathy server (erases this disk)**: the full SNMPathy, web UI on port 8080, syslog
   on 514, flows on 2055 / 4739 / 6343 (opened in the firewall).
