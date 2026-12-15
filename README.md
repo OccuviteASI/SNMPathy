@@ -801,9 +801,32 @@ container restart policy.
 | Windows | [`deploy/windows/install-service.ps1`](deploy/windows/install-service.ps1) (NSSM or a scheduled task) |
 | Docker | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) |
 
-Back up by copying the SQLite file (safe while running, thanks to WAL mode, via
-`sqlite3 snmpathy.db ".backup backup.db"`). Configuration alone can be exported with
-`snmpathy export config.json` and restored with `snmpathy import config.json`.
+## Backup, restore and moving to another server
+
+**Full backup:** *Server admin → Backup and restore → Download full backup* (or
+`snmpathy backup [file.zip]`) writes one zip with everything: devices, checks, history,
+dashboards, alerts, collectors and their tokens, Fusion servers, passcodes and settings. It is made
+while SNMPathy keeps running.
+
+**Restore:** on the other SNMPathy (for example a new Proxmox VM), *Server admin → Backup and
+restore → Restore this backup*. SNMPathy checks the file, restarts and restores it before it
+starts again; its current database is kept as `snmpathy.db.before-restore`. The backup's settings
+are used except this computer's own `database`, `http_host`, `http_port` and `downloads_dir`. A
+backup from a newer SNMPathy is refused (update first). From the command line, with SNMPathy
+stopped: `snmpathy restore file.zip`. Running as a plain `snmpathy serve`, SNMPathy exits with code
+75 to restart; the systemd unit and Docker start it again (otherwise start it yourself).
+
+**Moving the main server:** collectors follow it on their own.
+
+1. On the old server: *Collectors → Move collectors to a new server* → the new server's address.
+2. Download a full backup on the old server and restore it on the new one.
+3. Each collector switches as soon as the new server answers and accepts its token (within a few
+   minutes) and remembers the new address. Collectors need 0.7.23 or later; they update to their
+   server's version automatically, so update the old server first and give them a few minutes.
+
+**Configuration only:** devices, checks, alert rules and channels, without history, can be
+exported with `snmpathy export config.json` and merged into another SNMPathy with
+`snmpathy import config.json` (or under *Configuration only* in the same card).
 
 ## API
 

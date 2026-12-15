@@ -73,7 +73,8 @@ async def collector_poll(request: Request, wait: float = 25.0):
     if jobs:
         # Answering takes a while for long polls: refresh last_seen.
         hub.touch({**collector, "status": "online"}, {})
-    return {"config_version": version, "jobs": jobs, "server_time": time.time(), "server_version": __version__}
+    return {"config_version": version, "jobs": jobs, "server_time": time.time(), "server_version": __version__,
+            "move_to": move_target(_db(request))}
 
 
 @router.get("/api/collector/v1/config", include_in_schema=False)
@@ -131,6 +132,45 @@ def collector_enroll(body: EnrollIn, request: Request):
     db.log_event("fusion.added", f"Fusion server {name} ({url}) added by the setup of collector "
                  f"{collector['name']}, which it replaces")
     return {"id": server_id, "name": name, "url": url}
+
+
+# ============================================================ moving collectors
+MOVE_KEY = "collectors_move_to"
+
+
+def move_target(db: Database) -> str:
+    """The new server collectors are asked to move to ('' when none)."""
+    return db.get_meta(MOVE_KEY, "") or ""
+
+
+class MoveIn(BaseModel):
+    url: str = Field(min_length=1, max_length=300)
+
+
+@router.put("/api/collectors/move", tags=["collectors"])
+def set_move(body: MoveIn, request: Request, db: Database = Depends(_db)):
+    """Ask every collector to move to a new server (a copy of this one, restored from its backup)."""
+    from .adminauth import require_admin
+    from .fusion import normalize_url
+
+    require_admin(request)  # it redirects every collector: Server admin only
+    try:
+        url = normalize_url(body.url.strip())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.set_meta(MOVE_KEY, url)
+    db.log_event("collector.move", f"Collectors asked to move to {url}", "warning")
+    return {"move_to": url}
+
+
+@router.delete("/api/collectors/move", tags=["collectors"])
+def cancel_move(request: Request, db: Database = Depends(_db)):
+    from .adminauth import require_admin
+
+    require_admin(request)
+    db.set_meta(MOVE_KEY, "")
+    db.log_event("collector.move", "Collector move cancelled", "info")
+    return {"move_to": ""}
 
 
 # ========================================================== management API

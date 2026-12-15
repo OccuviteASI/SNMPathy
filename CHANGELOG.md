@@ -4,6 +4,19 @@ The running version is shown at the bottom of the sidebar, on **Settings**, and 
 `snmpathy version`. Executables built with `scripts/build_executable` also show the git
 commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
+## 0.7.23
+- **Full backup and restore.** *Server admin → Backup and restore* downloads one zip with
+  everything (devices, checks, history, dashboards, alerts, collectors, Fusion servers, passcodes,
+  settings), made while SNMPathy runs, and restores such a zip on this or another SNMPathy: it is
+  checked, SNMPathy restarts and restores it, the previous database is kept as
+  `snmpathy.db.before-restore`, and this computer's own database location, address and port are
+  kept. Also `snmpathy backup` and `snmpathy restore`.
+- **Move collectors to a new server.** *Collectors → Move collectors to a new server* tells every
+  collector the new server's address; each switches once that server (restored from this one's
+  backup) accepts it, and remembers it. For moving the main SNMPathy, e.g. onto Proxmox.
+- A plain `snmpathy serve` exits with code 75 when it needs a restart (after a restore); the
+  systemd unit now restarts on it.
+
 ## 0.7.22
 - **No `SNMPathy.old.exe` left behind after an update.** The new version tried to delete the
   previous one only once, the moment it started, while the update window (running from the old

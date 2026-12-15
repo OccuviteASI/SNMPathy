@@ -678,7 +678,10 @@ def collectors_page(request: Request):
         "SELECT collector_id, COUNT(*) AS n FROM checks WHERE collector_id IS NOT NULL GROUP BY collector_id")}
     for r in rows:
         r["devices"], r["checks"] = devs.get(r["id"], 0), chks.get(r["id"], 0)
-    return render(request, "collectors.html", nav="collectors", rows=rows, **_download_context(request))
+    from ..collector_api import move_target
+
+    return render(request, "collectors.html", nav="collectors", rows=rows, move_to=move_target(db),
+                  **_download_context(request))
 
 
 @router.get("/collectors/{collector_id}", response_class=HTMLResponse)

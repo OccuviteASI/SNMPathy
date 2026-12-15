@@ -17,7 +17,7 @@ Group=snmpathy
 WorkingDirectory=/var/lib/snmpathy
 Environment=SNMPATHY_DATABASE=/var/lib/snmpathy/snmpathy.db
 ExecStart=/opt/snmpathy/bin/snmpathy serve --config /etc/snmpathy.yaml
-Restart=on-failure
+Restart=always
 RestartSec=5
 
 # Raw ICMP sockets for ping checks, and binding syslog to port 514 if you choose to.

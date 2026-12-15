@@ -137,12 +137,22 @@
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-head"><h2>Configuration backup</h2></div>
+  <div class="card" id="backup">
+    <div class="card-head"><h2>Backup and restore</h2></div>
     <div class="card-body stack">
-      <p class="small muted" style="margin:0">Exports devices, checks, alert rules and channels as JSON. History is not included; to back that up, copy the database file.</p>
-      <div class="row"><a class="btn" href="/api/export" download="snmpathy-config.json">{{ icon('download') }} Export configuration</a></div>
-      <div class="row"><input type="file" id="import-file" accept="application/json"><button class="btn" id="import-btn">Import</button></div>
+      <p style="margin:0">A <strong>full backup</strong> holds everything: devices, checks, history, dashboards, alerts, collectors, passcodes and settings. Restore it here or on another SNMPathy (for example a new server) to carry on where this one is.</p>
+      <div class="row"><a class="btn primary" href="/api/system/backup" id="backup-download">{{ icon('download') }} Download full backup</a><span class="small muted">Made while SNMPathy keeps running.</span></div>
+      <div class="row">
+        <input type="file" id="restore-file" accept=".zip,application/zip">
+        <button class="btn danger" id="restore-btn" disabled>Restore this backup</button>
+      </div>
+      <p class="small muted" style="margin:0" id="restore-status">Restoring replaces everything on this server with the backup (its current database is kept as <code>snmpathy.db.before-restore</code>), keeps this computer's own address and port, and restarts SNMPathy.</p>
+      <details>
+        <summary class="small">Configuration only (JSON)</summary>
+        <p class="small muted">Devices, checks, alert rules and channels, without history: to copy a setup into another SNMPathy that keeps its own data.</p>
+        <div class="row"><a class="btn sm" href="/api/export" download="snmpathy-config.json">{{ icon('download') }} Export configuration</a></div>
+        <div class="row" style="margin-top:6px"><input type="file" id="import-file" accept="application/json"><button class="btn sm" id="import-btn">Import</button></div>
+      </details>
     </div>
   </div>
   <div class="card">
@@ -196,6 +206,40 @@ document.addEventListener("DOMContentLoaded", () => {
       else setTimeout(tick, 1000);
     };
     tick();
+  }
+  // Full restore: upload, then wait for SNMPathy to come back.
+  const restoreFile = SP.$("#restore-file"), restoreBtn = SP.$("#restore-btn"), restoreStatus = SP.$("#restore-status");
+  if (restoreFile) {
+    restoreFile.addEventListener("change", () => { restoreBtn.disabled = !restoreFile.files.length; });
+    restoreBtn.addEventListener("click", async () => {
+      const file = restoreFile.files[0];
+      if (!file) return;
+      if (!confirm(`Replace everything on {{ hostname }} with the backup "${file.name}"? SNMPathy restarts to restore it.`)) return;
+      restoreBtn.disabled = true;
+      restoreStatus.textContent = `Uploading ${file.name}…`;
+      const body = new FormData();
+      body.append("backup", file);
+      let resp, data = {};
+      try {
+        resp = await fetch("/api/system/restore", { method: "POST", body, credentials: "same-origin" });
+        data = await resp.json().catch(() => ({}));
+      } catch (e) { restoreStatus.textContent = "Upload failed: " + e.message; restoreBtn.disabled = false; return; }
+      if (!resp.ok) { restoreStatus.textContent = "Not restored: " + (data.detail || resp.statusText); restoreBtn.disabled = false; return; }
+      const m = data.manifest || {};
+      if (!data.restarting) {
+        restoreStatus.textContent = `Backup of ${m.hostname} checked. Restart SNMPathy to restore it (it is applied when SNMPathy starts).`;
+        return;
+      }
+      restoreStatus.textContent = `Backup of ${m.hostname} (SNMPathy ${m.version}) checked. SNMPathy is restarting to restore it…`;
+      const started = Date.now();
+      await new Promise((r) => setTimeout(r, 4000));
+      const wait = async () => {
+        try { const h = await fetch("/healthz", { cache: "no-store" }); if (h.ok) { location.href = "/"; return; } } catch (e) { /* still restarting */ }
+        if (Date.now() - started > 180000) { restoreStatus.textContent = "SNMPathy has not come back yet: check the server (if it runs without a service manager, start it again)."; return; }
+        setTimeout(wait, 2000);
+      };
+      wait();
+    });
   }
   const autoUpdate = SP.$("#auto-update");
   if (autoUpdate) autoUpdate.addEventListener("change", async () => {

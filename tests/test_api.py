@@ -212,7 +212,7 @@ def test_server_admin_page_and_update_api(tmp_path, monkeypatch):
     with TestClient(create_app(settings, db=Database(settings.database), start_monitor=False)) as client:
         admin = client.get("/admin").text
         for section in ("Server admin", socket.gethostname(), "Startup", "Firewall", "Updates", "Database",
-                        "Configuration backup", "Settings in effect"):
+                        "Backup and restore", "Download full backup", "Settings in effect"):
             assert section in admin, section
         page = client.get("/settings").text
         assert "Device tagging" in page and "Grafana" in page and 'href="/admin"' in page
