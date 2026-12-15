@@ -40,7 +40,9 @@ for tool in curl sha256sum xorriso; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     if [ "$tool" = xorriso ] && [ "$(id -u)" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
       say "Installing xorriso"
-      apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xorriso
+      # A Proxmox host without a subscription fails to refresh its enterprise repository: carry on.
+      apt-get update -qq || echo "(some package sources could not be refreshed; installing anyway)"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xorriso
     else
       echo "needs $tool (apt-get install $tool)" >&2; exit 2
     fi
