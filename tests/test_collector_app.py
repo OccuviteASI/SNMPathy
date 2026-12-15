@@ -195,3 +195,23 @@ def test_collector_app_imports_no_web_stack():
             "'pydantic'})\nprint(bad)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.stdout.strip() == "[]", out.stderr
+
+
+def test_pair_writes_the_config_without_a_window(tmp_path, monkeypatch, capsys):
+    checked = []
+    monkeypatch.setattr(collector_app, "check_server", lambda server, token, insecure=False: checked.append(server))
+    code = collector_app.encode_setup_code("http://localhost:8080", "col_pair")
+    conf = tmp_path / "collector.yaml"
+    assert collector_app.main(["pair", code, "--server", "192.168.5.20:8080", "--config", str(conf)]) == 0
+    assert checked == ["http://192.168.5.20:8080"] and "paired with http://192.168.5.20:8080" in capsys.readouterr().out
+    saved = collector_app.load_config(str(conf))
+    assert saved["server"] == "http://192.168.5.20:8080" and saved["token"] == "col_pair"
+    # A server that does not accept the token: an error, nothing written.
+    conf.unlink()
+
+    def refuse(server, token, insecure=False):
+        raise RuntimeError("the server did not accept the collector token")
+
+    monkeypatch.setattr(collector_app, "check_server", refuse)
+    assert collector_app.main(["pair", code, "--config", str(conf)]) == 2 and not conf.exists()
+    assert collector_app.main(["pair", "not-a-code", "--config", str(conf)]) == 2

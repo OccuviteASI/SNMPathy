@@ -735,6 +735,64 @@ def status_page(db: Database = Depends(get_db)):
     return {"generated_at": now, "checks": out}
 
 
+@router.get("/system/backup", dependencies=[Depends(require_admin)], tags=["system"])
+def download_backup(request: Request, db: Database = Depends(get_db)):
+    """A full backup (database and settings) as a zip, to restore here or on another SNMPathy."""
+    import os
+    import socket
+    import tempfile
+
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+
+    from .backup import make_backup
+
+    settings = request.app.state.settings
+    fd, tmp = tempfile.mkstemp(prefix="snmpathy-backup-", suffix=".zip")
+    os.close(fd)
+    try:
+        make_backup(settings.database, tmp, getattr(settings, "config_path", "") or None)
+    except Exception:
+        os.unlink(tmp)
+        raise
+    name = f"snmpathy-backup-{socket.gethostname()}-{time.strftime('%Y%m%d-%H%M')}.zip"
+    db.log_event("system.backup", f"Full backup downloaded ({os.path.getsize(tmp):,} bytes)", "info")
+    return FileResponse(tmp, filename=name, media_type="application/zip",
+                        background=BackgroundTask(lambda: os.path.exists(tmp) and os.unlink(tmp)))
+
+
+@router.post("/system/restore", dependencies=[Depends(require_admin)], tags=["system"])
+async def upload_restore(request: Request, db: Database = Depends(get_db)):
+    """Check an uploaded backup, stage it and restart SNMPathy, which restores it before it starts."""
+    import asyncio
+    import os
+    import shutil
+    import tempfile
+
+    from .backup import BackupError, stage_restore
+
+    form = await request.form()
+    upload = form.get("backup")
+    if upload is None or not hasattr(upload, "file"):
+        raise HTTPException(422, "send the backup file as 'backup'")
+    fd, tmp = tempfile.mkstemp(prefix="snmpathy-restore-", suffix=".zip")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            shutil.copyfileobj(upload.file, out, 1 << 20)
+        try:
+            manifest = await asyncio.to_thread(stage_restore, request.app.state.settings, tmp)
+        except BackupError as exc:
+            raise HTTPException(422, str(exc))
+    finally:
+        os.path.exists(tmp) and os.unlink(tmp)
+    db.log_event("system.restore", f"Backup of {manifest.get('hostname', '?')} (SNMPathy {manifest.get('version')}) "
+                 "staged: SNMPathy restarts to restore it", "warning")
+    restart = getattr(request.app.state, "restart", None) or getattr(request.app.state, "stop_for_restart", None)
+    if restart is not None:
+        asyncio.get_running_loop().call_later(1.0, restart)  # after this answer has been sent
+    return {"staged": True, "restarting": restart is not None, "manifest": manifest}
+
+
 @router.get("/export", dependencies=[Depends(require_admin)], tags=["system"])
 def export(db: Database = Depends(get_db)):
     return services.export_config(db)

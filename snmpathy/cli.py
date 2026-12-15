@@ -105,6 +105,11 @@ async def _serve(settings, snmp_factory=None, probe=None, setup=None, open_brows
     config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port, log_level="info",
                             access_log=False, lifespan="on")
     server = uvicorn.Server(config)
+    if getattr(app.state, "restart", None) is None:
+        def stop_for_restart() -> None:  # no tray to restart us: exit, and let the service manager start us
+            app.state.restart_requested = True
+            server.should_exit = True
+        app.state.stop_for_restart = stop_for_restart
     if on_server:
         on_server(server)
     shown = "localhost" if settings.http_host in ("0.0.0.0", "::") else settings.http_host
@@ -129,9 +134,33 @@ def _run(coro) -> Any:
 
 
 # ------------------------------------------------------------------ commands
-def cmd_serve(args: argparse.Namespace) -> int:
+def _settings_after_restore(args: argparse.Namespace):
+    """Settings for starting the server, after applying a backup staged by Server admin > Restore."""
+    from .backup import apply_pending
+    from .procutil import wait_for_previous_copy
+
+    wait_for_previous_copy()  # restarted by a copy that still holds the database and the web port
     settings = _settings(args)
-    _run(_serve(settings, open_browser=getattr(args, "open", False)))
+    result = apply_pending(settings)
+    if result and not result.get("error"):
+        logging.getLogger("snmpathy").info("restored the backup of %s (SNMPathy %s)", result.get("hostname"),
+                                           result.get("version"))
+        settings = _settings(args)  # the restored settings file
+    return settings
+
+
+RESTART_EXIT_CODE = 75  # "start me again": the systemd unit and Docker restart SNMPathy on it
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    settings = _settings_after_restore(args)
+    state: dict[str, Any] = {}
+    _run(_serve(settings, open_browser=getattr(args, "open", False), on_app=lambda app: state.update(app=app)))
+    app = state.get("app")
+    if app is not None and getattr(app.state, "restart_requested", False):
+        logging.getLogger("snmpathy").info("stopping so the service manager starts SNMPathy again (exit %d)",
+                                           RESTART_EXIT_CODE)
+        return RESTART_EXIT_CODE
     return 0
 
 
@@ -139,7 +168,7 @@ def cmd_tray(args: argparse.Namespace) -> int:
     """Run the server with a system-tray icon instead of a console window."""
     from .tray import run_tray
 
-    settings = _settings(args)
+    settings = _settings_after_restore(args)
     if run_tray(settings, open_browser=not getattr(args, "no_browser", False)) == 2:
         logging.getLogger("snmpathy").warning(
             "no system tray available (install the 'tray' extra: pip install snmpathy[tray]); running in the console")
@@ -346,6 +375,42 @@ def cmd_import(args: argparse.Namespace) -> int:
     db = Database(_settings(args).database)
     data = json.loads(Path(args.input).read_text(encoding="utf-8"))
     print(json.dumps(import_config(db, data)))
+    return 0
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    """Write a full backup (database, settings) that 'restore' or Server admin can bring back."""
+    from .backup import make_backup
+
+    settings = _settings(args)
+    out = args.output or f"snmpathy-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+    manifest = make_backup(settings.database, out, getattr(settings, "config_path", "") or None)
+    counts = ", ".join(f"{v:,} {k}" for k, v in manifest["counts"].items())
+    print(f"wrote {out} (SNMPathy {manifest['version']}: {counts})")
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    """Replace this instance's database and settings with a backup's (SNMPathy must be stopped)."""
+    from .backup import BackupError, apply_restore, check_backup
+
+    settings = _settings(args)
+    try:
+        manifest = check_backup(args.input)
+    except BackupError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(manifest.get("created_at") or 0))
+    print(f"backup of {manifest.get('hostname')} made {when} with SNMPathy {manifest.get('version')}: "
+          + ", ".join(f"{v:,} {k}" for k, v in manifest.get("counts", {}).items()))
+    if not args.yes:
+        answer = input(f"Replace the database {settings.database} with it? Stop SNMPathy first. [y/N] ")
+        if answer.strip().lower() not in ("y", "yes"):
+            print("nothing changed")
+            return 1
+    result = apply_restore(settings, args.input)
+    print(f"restored; the previous database is {result['kept'] or '(none)'}"
+          + (f"; settings written to {result['config_written']}" if result["config_written"] else ""))
     return 0
 
 
@@ -716,6 +781,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config")
     p.add_argument("--db", dest="database")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("backup", help="write a full backup (database and settings) to a zip file")
+    p.add_argument("output", nargs="?", help="default: snmpathy-backup-<date>.zip")
+    p.add_argument("--config")
+    p.add_argument("--db", dest="database")
+    p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("restore", help="replace this instance's database and settings with a backup (stop it first)")
+    p.add_argument("input")
+    p.add_argument("--config")
+    p.add_argument("--db", dest="database")
+    p.add_argument("--yes", action="store_true", help="do not ask")
+    p.set_defaults(func=cmd_restore)
 
     p = sub.add_parser("import", help="import a configuration exported with 'export'")
     p.add_argument("input")

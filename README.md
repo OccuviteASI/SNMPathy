@@ -113,6 +113,36 @@ directory it is started from. PyInstaller builds for the OS it runs on. CI also 
 Windows and Linux executables on every push; download them from the run's
 *Artifacts* section.
 
+### Proxmox (or any VM): the SNMPathy ISO
+
+An Ubuntu 26.04 LTS Server ISO that installs SNMPathy, built once on the Proxmox host (it is about
+4 GB, too large to publish on GitHub). As root on the Proxmox host:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OccuviteASI/SNMPathy/main/scripts/iso/build-iso.sh | bash
+```
+
+It downloads the newest Ubuntu 26.04 LTS server ISO (checked against Ubuntu's checksums) and the latest
+SNMPathy release, and writes `snmpathy-ubuntu-26.04.x-v<version>.iso` into the host's `local`
+ISO storage. Create a VM from it (2 cores, 2-4 GB memory, 32 GB disk or more; BIOS or UEFI)
+and choose at the boot menu, which waits for a choice:
+
+* **Install SNMPathy server (erases this disk)**: the full SNMPathy, web UI on port 8080, syslog
+  on 514, flows on 2055 / 4739 / 6343 (opened in the firewall).
+* **Install SNMPathy collector (erases this disk)**: a collector. After the install, on the
+  server: *Collectors → Add collector*, then on the collector: `sudo snmpathy-pair '<setup code>'`.
+
+The installer asks for the network, hostname, user and password; the rest is automatic. Log in
+afterwards: the console and SSH show SNMPathy's address and the next steps. Set the Server admin
+passcode with `sudo snmpathy admin-passcode set` (a server without a desktop has no local browser
+to open Server admin), and restore a backup from your old SNMPathy under *Server admin → Backup
+and restore* to move it here.
+
+SNMPathy then keeps itself up to date from GitHub (`snmpathy-update.timer`: 5 minutes after boot,
+then daily); collectors follow their server's version. The ISO is only needed again to set up
+another machine. On an existing Ubuntu VM or container, `scripts/iso/install-snmpathy.sh --role
+server` (or `collector`) sets up the same thing.
+
 ### Docker
 
 ```bash
@@ -801,9 +831,32 @@ container restart policy.
 | Windows | [`deploy/windows/install-service.ps1`](deploy/windows/install-service.ps1) (NSSM or a scheduled task) |
 | Docker | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) |
 
-Back up by copying the SQLite file (safe while running, thanks to WAL mode, via
-`sqlite3 snmpathy.db ".backup backup.db"`). Configuration alone can be exported with
-`snmpathy export config.json` and restored with `snmpathy import config.json`.
+## Backup, restore and moving to another server
+
+**Full backup:** *Server admin → Backup and restore → Download full backup* (or
+`snmpathy backup [file.zip]`) writes one zip with everything: devices, checks, history,
+dashboards, alerts, collectors and their tokens, Fusion servers, passcodes and settings. It is made
+while SNMPathy keeps running.
+
+**Restore:** on the other SNMPathy (for example a new Proxmox VM), *Server admin → Backup and
+restore → Restore this backup*. SNMPathy checks the file, restarts and restores it before it
+starts again; its current database is kept as `snmpathy.db.before-restore`. The backup's settings
+are used except this computer's own `database`, `http_host`, `http_port` and `downloads_dir`. A
+backup from a newer SNMPathy is refused (update first). From the command line, with SNMPathy
+stopped: `snmpathy restore file.zip`. Running as a plain `snmpathy serve`, SNMPathy exits with code
+75 to restart; the systemd unit and Docker start it again (otherwise start it yourself).
+
+**Moving the main server:** collectors follow it on their own.
+
+1. On the old server: *Collectors → Move collectors to a new server* → the new server's address.
+2. Download a full backup on the old server and restore it on the new one.
+3. Each collector switches as soon as the new server answers and accepts its token (within a few
+   minutes) and remembers the new address. Collectors need 0.7.23 or later; they update to their
+   server's version automatically, so update the old server first and give them a few minutes.
+
+**Configuration only:** devices, checks, alert rules and channels, without history, can be
+exported with `snmpathy export config.json` and merged into another SNMPathy with
+`snmpathy import config.json` (or under *Configuration only* in the same card).
 
 ## API
 

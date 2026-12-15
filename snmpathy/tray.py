@@ -603,7 +603,11 @@ class TrayApp:
         def later() -> None:
             time.sleep(1.0)  # let the web request that asked for this get its answer
             try:
-                subprocess.Popen(argv, env=self_env({DETACHED_ENV: "1"}), cwd=os.getcwd(), creationflags=flags,
+                from .procutil import WAIT_PID_ENV
+
+                # The new copy waits for this one to exit (it holds the database and the web port).
+                env = self_env({DETACHED_ENV: "1", WAIT_PID_ENV: str(os.getpid())})
+                subprocess.Popen(argv, env=env, cwd=os.getcwd(), creationflags=flags,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=not sys.platform.startswith("win"))
             except OSError as exc:

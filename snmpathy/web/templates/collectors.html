@@ -29,6 +29,20 @@
     </table>
   </div>
 </div>
+<div class="card mb" id="move">
+  <div class="card-head"><h2>Move collectors to a new server</h2></div>
+  <div class="card-body stack">
+    {% if move_to %}
+    <p style="margin:0">{{ status('warning', 'Moving') }} Collectors are moving to <strong class="mono">{{ move_to }}</strong>. Each one switches as soon as that server answers and accepts it, which happens once this server's full backup is restored there (<em>Server admin &rsaquo; Backup and restore</em>). Collectors that have moved show as offline here.</p>
+    {% if admin_allowed %}<div class="row"><button class="btn" data-action="api" data-method="DELETE" data-url="/api/collectors/move" data-confirm="Cancel the move? Collectors that have already moved stay on the new server." data-success="Move cancelled">Cancel the move</button></div>{% endif %}
+    {% else %}
+    <p class="small muted" style="margin:0">Moving this server to another computer? Enter the new server's address here, then restore this server's full backup there: collectors follow on their own (they need SNMPathy 0.7.23 or later, which they update to automatically).</p>
+    {% if admin_allowed %}
+    <form class="row" id="move-form"><input name="url" placeholder="http://192.168.5.20:8080" required style="max-width:320px"><button class="btn" type="submit">Move collectors</button></form>
+    {% else %}<p class="small muted" style="margin:0">Needs Server admin.</p>{% endif %}
+    {% endif %}
+  </div>
+</div>
 <div class="card">
   <div class="card-head"><h2>Downloads</h2><span class="small muted">served by this server at <code>/collector/download/…</code></span></div>
   <div class="card-body">
@@ -55,6 +69,18 @@
 {% endblock %}
 {% block scripts %}
 {% include "_collector_script.html" %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = SP.$("#move-form");
+  if (form) form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = form.url.value.trim();
+    if (!confirm(`Ask every collector to move to ${url}? They switch once that server accepts them (after this server's backup is restored there).`)) return;
+    try { await SP.api("PUT", "/api/collectors/move", { url }); SP.toast("Collectors will move to " + url); setTimeout(() => location.reload(), 700); }
+    catch (err) { SP.toast(err.message, "error"); }
+  });
+});
+</script>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   SP.$("#col-form").addEventListener("submit", async (e) => {

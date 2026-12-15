@@ -47,6 +47,14 @@ class CollectorAgent:
         self.verify = verify
         self.state_dir = Path(state_dir)
         self.state_dir.mkdir(parents=True, exist_ok=True)
+        # Moved to a new server (Collectors > Move collectors): that address wins over the configured one.
+        self.override_file = self.state_dir / "server-override.json"
+        self.configured_server = self.server
+        moved = self._load_override()
+        if moved:
+            self.server = moved
+        self.move_to = ""  # the address the server asks us to move to
+        self._move_task: asyncio.Task | None = None
         self.spool = self.state_dir / "collector-outbox.jsonl"
         self.sem = asyncio.Semaphore(max(1, concurrency))
         self.name = name or socket.gethostname()
@@ -63,6 +71,63 @@ class CollectorAgent:
         self.stats = {"polls": 0, "checks": 0, "jobs": 0, "uploaded": 0, "errors": 0}
         self._client = None
         self._load_spool()
+
+    # -------------------------------------------------------------- moving to a new server
+    MOVE_CHECK_EVERY = 120.0  # seconds between tries of the new address
+
+    def _load_override(self) -> str:
+        try:
+            data = json.loads(self.override_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        server = str(data.get("server") or "").rstrip("/")
+        if server and data.get("from") not in (None, self.configured_server):
+            return ""  # set up again for another server since: the configuration wins
+        return server
+
+    def _set_move_to(self, address: str) -> None:
+        self.move_to = (address or "").strip().rstrip("/")
+        wanted = bool(self.move_to) and self.move_to != self.server
+        if wanted and (self._move_task is None or self._move_task.done()):
+            self._move_task = asyncio.get_running_loop().create_task(self._move_loop())
+
+    async def try_new_server(self, address: str) -> bool:
+        """Does the new server answer and accept this collector's token? Then switch to it (True)."""
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(base_url=address, verify=self.verify, timeout=httpx.Timeout(20.0, connect=8.0),
+                                         headers={"Authorization": f"Bearer {self.token}",
+                                                  "User-Agent": f"snmpathy-collector/{__version__}"}) as http:
+                r = await http.get("/api/collector/v1/config")
+        except httpx.HTTPError as exc:
+            log.info("new server %s not reachable yet: %s", address, exc)
+            return False
+        if r.status_code != 200:
+            log.info("new server %s does not accept this collector yet (HTTP %s): restore the backup there",
+                     address, r.status_code)
+            return False
+        old = self.server
+        try:
+            tmp = self.override_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"server": address, "from": self.configured_server, "previous": old,
+                                       "at": time.time()}), encoding="utf-8")
+            os.replace(tmp, self.override_file)
+        except OSError as exc:
+            log.warning("could not record the new server address (%s): moving for this run only", exc)
+        self.server = address
+        if self._client is not None:
+            client, self._client = self._client, None
+            await client.aclose()
+        log.info("moved from %s to the new server %s", old, address)
+        return True
+
+    async def _move_loop(self) -> None:
+        await asyncio.sleep(5)
+        while self.move_to and self.move_to != self.server:
+            if await self.try_new_server(self.move_to):
+                return
+            await asyncio.sleep(self.MOVE_CHECK_EVERY)
 
     # -------------------------------------------------------------- http
     def _http(self):
@@ -148,6 +213,7 @@ class CollectorAgent:
                 r.raise_for_status()
                 body = r.json()
                 self.server_version = str(body.get("server_version") or "")
+                self._set_move_to(str(body.get("move_to") or ""))
                 if not self.connected:
                     log.info("connected to %s", self.server)
                 self.connected, backoff = True, 2.0

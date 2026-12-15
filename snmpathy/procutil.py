@@ -55,3 +55,55 @@ def self_env(extra: dict[str, str] | None = None, base: dict[str, str] | None = 
                 del env["LD_LIBRARY_PATH"]
     env.update(extra or {})
     return env
+
+
+WAIT_PID_ENV = "SNMPATHY_WAIT_PID"  # set by a copy that restarts itself: the new copy waits for it to exit
+
+
+def process_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if sys.platform.startswith("win"):
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x00100000 | 0x1000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:  # Linux: an exited process its parent has not collected yet ("zombie") is gone for us
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            return fh.read().rsplit(b")", 1)[-1].split()[0] != b"Z"
+    except (OSError, IndexError):
+        return True
+
+
+def wait_for_exit(pid: int, timeout: float = 60.0, step: float = 0.2) -> bool:
+    """Wait until process ``pid`` has exited (True) or ``timeout`` seconds passed (False)."""
+    import time
+
+    deadline = time.monotonic() + timeout
+    while process_alive(pid):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(step)
+    return True
+
+
+def wait_for_previous_copy(timeout: float = 60.0) -> None:
+    """At start: when a previous copy restarted us, let it finish exiting (database, web port)."""
+    try:
+        pid = int(os.environ.pop(WAIT_PID_ENV, "") or 0)
+    except ValueError:
+        return
+    if pid and pid != os.getpid():
+        wait_for_exit(pid, timeout)
