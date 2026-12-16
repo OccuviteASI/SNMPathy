@@ -71,7 +71,9 @@ fi
 # --- SNMPathy ----------------------------------------------------------------------------
 say "Downloading the latest SNMPathy release"
 mkdir -p "$WORK/snmpathy"
-VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -o '"tag_name": *"v[^"]*"' | grep -o 'v[0-9.]*' | head -1)"
+AUTH=()  # GitHub Actions passes its token: shared runners often exceed the anonymous API limit
+[ -n "${GITHUB_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN")
+VERSION="$(curl -fsSL "${AUTH[@]}" "https://api.github.com/repos/$REPO/releases/latest" | grep -o '"tag_name": *"v[^"]*"' | grep -o 'v[0-9.]*' | head -1)"
 [ -n "$VERSION" ] || { echo "could not find the latest SNMPathy release" >&2; exit 1; }
 for f in SNMPathy-linux SNMPathy-Collector-linux; do
   curl -fsSL --retry 3 -o "$WORK/snmpathy/$f" "https://github.com/$REPO/releases/download/$VERSION/$f"

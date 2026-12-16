@@ -4,6 +4,15 @@ The running version is shown at the bottom of the sidebar, on **Settings**, and 
 `snmpathy version`. Executables built with `scripts/build_executable` also show the git
 commit and build date, e.g. `0.5.0 (build 5c25a54, 2026-11-12)`.
 
+## 0.7.25
+- **The Linux executables run on any 64-bit PC CPU.** 0.7.24's `SNMPathy-linux` and
+  `SNMPathy-Collector-linux` needed a CPU with AVX2 and stopped at once ("illegal instruction") on
+  others, including Proxmox VMs with the default CPU type (`x86-64-v2-AES`). They are now built
+  with Debian 12's Python, made for any x86-64 CPU, and CI checks it. They now also run on Debian
+  12 (glibc 2.36; before, glibc 2.39 was needed). Windows is unchanged.
+- **The Proxmox ISO can be built by GitHub:** *Actions → ISO → Run workflow* keeps the ISO as a
+  download for 7 days, for a Proxmox host that cannot reach GitHub or Ubuntu itself.
+
 ## 0.7.24
 - **SNMPathy ISO for Proxmox.** `scripts/iso/build-iso.sh`, run once on the Proxmox host, builds an
   Ubuntu 26.04 LTS Server ISO with SNMPathy into the host's ISO storage (the newest Ubuntu point
